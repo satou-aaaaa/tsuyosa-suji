@@ -19,7 +19,7 @@ const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) a
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
 // 2026-11-26 に作った値
-const PINS = "goukei:1:3.0,d1800w1900:2:7.10,k20:0:4.1.0,d1900l2000:1:-3.-8.-6,hasu:1:2.1.0,d2450w2050:3:-1.5.2,m2210_1918:3:15.76.87,d2450w2560:0:5.-7.4;m1800_1400:1:28.62,d1500w1500:1:14.20,d1700d1500:2:-7.-9.-8,m1880_1830:3:30.33.32,k18:1:2.4.3,d2450w2560:2:4.-7.13,k10:1:4.1.0,shita1400:1:4.1.3;d1500w1500:2:-10.7,m1600_1700:1:22.48,m1880_1830:0:78.50.38,d1600d1605:2:1.-1.4,d2450w2050:3:5.0.-2,m1450_2100:0:92.12.16,m2210_1918:0:15.100.76,d1500w2000:1:19.15.16"; // 過去の日の問題の印（変わったら過去の日の問題が変わった印。種類・言い方は足すだけでも変わる）
+const PINS = "goukei:1:3.0,d1800w1900:2:7.10,k20:0:4.1.0,d1900l2000:1:-3.-8.-6,hasu:1:2.1.0,d2450w2050:3:-1.5.2,m2210_1918:3:15.76.87,d2450w2560:0:5.-7.4;m1800_1400:1:28.62,d1500w1500:1:14.20,d1700d1500:2:-7.-9.-8,m1880_1830:3:30.33.32,k18:1:2.4.3,d2450w2560:2:4.-7.13,k10:1:4.1.0,shita1400:1:4.1.3;d1500w1500:2:20.14,d2000w1800:1:8.9,k20:0:2.3.0,m1880_1830:2:42.68.81,d2450w2050:2:2.-3.-2,m1450_2100:1:92.14.10,d2450w2560:1:5.11.9,d2380l1980:0:9.-6.-12"; // 過去の日の問題の印（変わったら過去の日の問題が変わった印。種類・言い方は足すだけでも変わる）
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // FIDE Rating Regulations の表 8.1.2（ゲームとは別に書いた表。data.js の答えがこれと合うかを見る）
 // 出典：https://handbook.fide.com/chapter/B022024（2026-11-26 に読んだ）。[差の下の端, 高いほうの見込み%]。低いほうは 100 − 高いほう
@@ -97,13 +97,14 @@ const FACT = { tokuten: "0.5点", kshin: "40", goukei: "100%", k20: "20", cap400
 }
 {
   // 今日の5問・上級の組み方（3年分）
-  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";
+  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "", prevHk = [];
   const d0 = Date.parse("2026-11-24");
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const dk = dl.map((t) => t.split("|")[0]), hk = hl.map((t) => t.split("|")[0]);
     if (dl.length !== 5 || new Set(dk).size !== 5 || dk.map((k) => G.BY[k].lv).join() !== "0,0,1,1,2") bad.push(d + " 今日");
-    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");
+    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4]) || (d > "2026-12-24" && prevHk.some((k) => hk.includes(k)))) bad.push(d + " 上級");
+    prevHk = hk;
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
     if (dk.join() === prev) sameAsPrev++; prev = dk.join();
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
@@ -112,8 +113,8 @@ const FACT = { tokuten: "0.5点", kshin: "40", goukei: "100%", k20: "20", cap400
   check("2か月のうちに33種類が全部出る・前の日と同じ組の日が少ない", cover.size === 33 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-24 に作ったもの）
   // 1問目だけでなく、いくつかの日の5問と上級3問の全部（種類と言い方・選び肢の印）を見る（種類や言い方を足すと、全部の日の問題が変わるため。shigaisen-yomi #1 の CodeRabbit）
-  const snap = ["2026-11-24", "2026-11-25", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}`; }).join(",")).join(";");
-  check("過去の日（2026-11-24・11-25・2027-01-01）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
+  const snap = ["2026-11-24", "2026-11-25", "2026-12-23"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}`; }).join(",")).join(";");
+  check("過去の日（2026-11-24・11-25・12-23）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
 }
 
 // ---- 2. ファイルの中身 ----
